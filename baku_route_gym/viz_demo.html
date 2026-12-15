@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0e14;color:#e6e9ef;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+  canvas#map.drag{cursor:grabbing}
+  .panel{position:absolute;background:rgba(16,20,28,.9);border:1px solid #232a36;border-radius:10px;backdrop-filter:blur(6px)}
+  #info{top:14px;left:14px;width:290px;padding:12px 14px}
+  #info h1{font-size:14px;font-weight:600;margin:0}
+  #info .sub{color:#8b93a3;font-size:11.5px;margin:2px 0 6px}
+  #clock{font-size:40px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1.1}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px}
+  .kpi b{display:block;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+  .kpi span{color:#8b93a3;font-size:11px}
+  .why{margin-top:10px;padding-top:8px;border-top:1px solid #232a36;font-size:12px;color:#c9cfda}
+  .why b{color:#7ee0a1;font-weight:600}
+  #feed{bottom:70px;left:14px;width:290px;padding:8px 12px;font-size:12px}
+  #feed div{padding:2px 0;color:#c9cfda;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #feed div span{color:#6c7486;font-variant-numeric:tabular-nums;margin-right:6px}
+  #tracker{top:14px;right:14px;bottom:70px;width:320px;display:flex;flex-direction:column}
+  #tracker h2{font-size:13px;font-weight:600;margin:0;padding:12px 14px 8px}
+  #list{overflow:auto;padding:0 8px}
+  .row{display:flex;align-items:center;gap:8px;padding:6px;border-radius:7px;cursor:pointer}
+  .row:hover{background:#1a202b}
+  .row.sel{background:#22304a}
+  .dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+  .row .nm{width:64px;font-weight:500}
+  .row .st{flex:1;color:#aab2c0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #detail{border-top:1px solid #232a36;padding:10px 14px;font-size:12px;min-height:120px}
+  #detail .muted{color:#6c7486}
+  #detail table{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
+  #detail td{padding:2px 0}
+  #detail .ok{color:#7ee0a1} #detail .late{color:#ff6b6b}
+  .cmp{margin-top:8px;padding:8px;background:#111722;border-radius:7px;line-height:1.5}
+  .cmp .a{color:#fff} .cmp .b{color:#8b93a3}
+  #controls{bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px}
+  #controls button{background:#2b3a55;color:#fff;border:0;border-radius:6px;width:36px;height:30px;font-size:14px;cursor:pointer}
+  #controls input[type=range]{width:min(40vw,460px);accent-color:#4a6fa5}
+  #controls label{white-space:nowrap;display:flex;align-items:center;gap:4px}
+  #controls select,#controls label{background:#1a202b;color:#c9cfda;border:1px solid #2a3240;border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
+  #legend{margin-top:8px;font-size:11px;color:#8b93a3;line-height:1.8}
+  #legend span{margin-right:8px;white-space:nowrap}
+  #legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+  #legend .bar{display:inline-block;width:70px;height:6px;border-radius:3px;vertical-align:1px;margin:0 4px;background:linear-gradient(90deg,#b2182b,#f46d2b,#fdbf3b,#a6d96a,#1a9850)}
+  @media (max-width:900px){#tracker{width:240px} #info{width:230px} #feed{display:none} #legend{display:none}}
+</style></head><body>
+<canvas id="map"></canvas>
+<div id="info" class="panel">
+  <h1>__TITLE__</h1>
+  <div class="sub" id="sub"></div>
+  <div id="clock">--:--</div>
+  <div class="kpis">
+    <div class="kpi"><b id="kOrders">0</b><span>orders placed</span></div>
+    <div class="kpi"><b id="kDone">0</b><span>delivered</span></div>
+    <div class="kpi"><b id="kOnTime">–</b><span>on time</span></div>
+    <div class="kpi"><b id="kC2D">–</b><span>click-to-door, avg</span></div>
+  </div>
+  <div class="why" id="why"></div>
+  <div id="legend">
+    <span>traffic: jammed<span class="bar"></span>free</span><br>
+    <span><i style="border:2px solid #fff;width:6px;height:6px"></i>waiting</span>
+    <span><i style="background:#7ee0a1"></i>on time</span>
+    <span><i style="background:#ff6b6b"></i>late</span>
+    <span>┄ shortest streets</span>
+  </div>
+</div>
+<div id="feed" class="panel"></div>
+<div id="tracker" class="panel">
+  <h2>Courier tracker</h2>
+  <div id="list"></div>
+  <div id="detail"><span class="muted">Click a courier to see its route.</span></div>
+</div>
+<div id="controls" class="panel">
+  <button id="play" title="play / pause (space)">❚❚</button>
+  <input id="time" type="range" step="1">
+  <select id="speed" title="playback speed">
+    <option value="30">30 s/s</option><option value="60">1 min/s</option>
+    <option value="120" selected>2 min/s</option><option value="300">5 min/s</option>
+  </select>
+  <label><input type="checkbox" id="follow"> follow</label>
+</div>
+<script>
+const P = __DATA__;
+const X = P.x, Y = P.y, S = P.streets, NE = S.src.length, NB = S.m.length;
+const COLORS = ["#4cc9f0", "#f72585", "#ffd166", "#06d6a0", "#b388ff", "#ff8c42", "#4895ef", "#e9ff70", "#ff5d8f", "#2ec4b6"];
+const BINS = ["#7a0a14", "#b2182b", "#d7301f", "#f46d2b", "#fdbf3b", "#d9ef8b", "#a6d96a", "#1a9850"];
+const EDGES = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.87];
+const binOf = v => { let i = 0; while (i < EDGES.length && v >= EDGES[i]) i++; return i; };
+const CLSW = [2.6, 2.4, 2.1, 1.7, 1.3, 0.7, 0.6];   // motorway .. residential, other
+const hm = s => { s = Math.max(0, s); return String(Math.floor(s / 3600) % 24).padStart(2, "0") + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0"); };
+const mins = s => (s / 60).toFixed(1) + " min";
+
+// ---- trips per courier: a dispatch and the legs that follow it until back at the hub
+const C = P.couriers.map((c, i) => ({...c, color: COLORS[i % COLORS.length], trips: []}));
+const legsBy = C.map(() => []);
+for (const l of P.legs) { l.t1 = l.t0 + l.times[l.times.length - 1]; legsBy[l.courier].push(l); }
+for (const ls of legsBy) ls.sort((a, b) => a.t0 - b.t0);
+const disBy = C.map(() => []);
+for (const d of P.dispatches) disBy[d.courier].push(d);
+C.forEach((c, i) => {
+  const ls = legsBy[i]; let k = 0;
+  for (const d of disBy[i].sort((a, b) => a.t - b.t)) {
+    const legs = [];
+    while (k < ls.length) { const l = ls[k++]; legs.push(l); if (l.to === "hub") break; }
+    c.trips.push({d, legs, end: legs.length ? legs[legs.length - 1].t1 : d.depart});
+  }
+});
+const O = P.orders, assignedAt = new Map(), byCourierColor = new Map();
+for (const d of P.dispatches) for (const id of d.orders) { assignedAt.set(id, d.t); byCourierColor.set(id, C[d.courier].color); }
+
+// ---- events for the feed
+const EV = [];
+for (const o of O) EV.push({t: o.release, s: `Order #${o.id} placed`});
+for (const d of P.dispatches) EV.push({t: d.t, s: `${C[d.courier].name} takes ${d.orders.map(i => "#" + i).join(" → ")}`});
+for (const o of O) if (o.done != null) {
+  const late = o.done - o.due;
+  EV.push({t: o.done, s: `#${o.id} delivered in ${Math.round((o.done - o.release) / 60)} min ` + (late > 0 ? `· late ${Math.round(late / 60)} min` : "✓")});
+}
+EV.sort((a, b) => a.t - b.t);
+
+// ---- the "why": fastest path with traffic vs the path with the fewest metres
+let saved = 0, longer = 0;
+for (const l of P.legs) { const d = l.alt_s - (l.t1 - l.t0); if (d > 0) saved += d; if (d > 60) longer++; }
+const m = P.meta, HUB = P.hub.name.charAt(0).toUpperCase() + P.hub.name.slice(1);
+document.getElementById("sub").textContent =
+  `Hub ${HUB} · orders within ${m.radius_km} km · ${m.sla_min}-min promise · ` +
+  `${C.filter(c => c.vehicle === "moped").length} mopeds, ${C.filter(c => c.vehicle === "car").length} cars · ` +
+  `${m.date ? m.date + " (" + m.day_type + ")" : m.day_type || ""} · planner: ${m.strategy}`;
+document.getElementById("why").innerHTML =
+  `Routing through live traffic instead of the shortest streets saved <b>${Math.round(saved / 60)} min</b> of driving ` +
+  `over ${P.legs.length} legs (${longer} legs > 1 min faster).`;
+
+// ---- canvas, view
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+const base = document.createElement("canvas"), bctx = base.getContext("2d");
+let dpr = 1, W = 0, H = 0, view = {cx: 0, cy: 0, s: 0.1}, baseKey = "";
+const R = m.radius_km * 1000;
+function fit() {
+  dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  for (const c of [cv, base]) { c.width = W * dpr; c.height = H * dpr; }
+  if (!view.fitted) {
+    const free = Math.max(W - 320 - 330, W * 0.5);   // room between the side panels
+    view = {cx: 0, cy: 0, s: Math.min(free, H - 80) / (2.1 * R), fitted: true};
+  }
+  baseKey = "";
+}
+const sx = x => (x - view.cx) * view.s + W / 2, sy = y => H / 2 - (y - view.cy) * view.s;
+
+function drawStreets(t) {
+  const b = Math.min(NB - 1, Math.max(0, Math.floor((t - S.t0) / S.step)));
+  const key = `${b}|${view.cx}|${view.cy}|${view.s}|${W}|${H}`;
+  if (key === baseKey) return;
+  baseKey = key;
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bctx.fillStyle = "#0b0e14"; bctx.fillRect(0, 0, W, H);
+  const z = Math.max(0.6, Math.min(2.2, view.s * 9));
+  const paths = BINS.map(() => new Map()), mb = S.m[b];
+  for (let e = 0; e < NE; e++) {
+    const u = S.src[e], v = S.dst[e];
+    const x1 = sx(X[u]), y1 = sy(Y[u]), x2 = sx(X[v]), y2 = sy(Y[v]);
+    if ((x1 < -9 && x2 < -9) || (x1 > W + 9 && x2 > W + 9) || (y1 < -9 && y2 < -9) || (y1 > H + 9 && y2 > H + 9)) continue;
+    const w = CLSW[S.cls[e]] || 0.6, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const off = w * z * 0.5, ox = -dy / L * off, oy = dx / L * off;   // right-hand side on screen
+    const p = paths[binOf(mb[e] / 255)]; let g = p.get(w); if (!g) { g = new Path2D(); p.set(w, g); }
+    g.moveTo(x1 + ox, y1 + oy); g.lineTo(x2 + ox, y2 + oy);
+  }
+  bctx.globalAlpha = 0.7; bctx.lineCap = "round";
+  for (let i = 0; i < BINS.length; i++) for (const [w, g] of paths[i]) {
+    bctx.strokeStyle = BINS[i]; bctx.lineWidth = w * z * 0.9; bctx.stroke(g);
+  }
+  bctx.globalAlpha = 1;
+}
+
+// ---- state of a courier at time t
+function legPos(l, t) {
+  const ts = l.times, s = t - l.t0;
+  let i = 1; while (i < ts.length - 1 && ts[i] < s) i++;
+  const a = Math.max(0, Math.min(1, (s - ts[i - 1]) / ((ts[i] - ts[i - 1]) || 1)));
+  const u = l.nodes[i - 1], v = l.nodes[i];
+  return {x: X[u] + (X[v] - X[u]) * a, y: Y[u] + (Y[v] - Y[u]) * a, i, a};
+}
+function stateOf(c, t) {
+  const hub = {x: X[P.hub.n], y: Y[P.hub.n]};
+  const trip = c.trips.find(tr => tr.d.t <= t && t < tr.end);
+  if (!trip) return {pos: hub, text: "at hub · free", busy: false};
+  const ls = trip.legs;
+  if (!ls.length || t < ls[0].t0) return {pos: hub, trip, text: `loading ${trip.d.orders.length} order${trip.d.orders.length > 1 ? "s" : ""}`, busy: true};
+  for (let k = 0; k < ls.length; k++) {
+    const l = ls[k];
+    if (t < l.t0) { const p = ls[k - 1]; return {pos: {x: X[p.nodes[p.nodes.length - 1]], y: Y[p.nodes[p.nodes.length - 1]]}, trip, text: `handing over #${p.to}`, busy: true}; }
+    if (t < l.t1) {
+      const q = legPos(l, t);
+      const text = l.to === "hub" ? `returning · back ${hm(l.t1)}` : `→ #${l.to} · arrives ${hm(l.t1)}`;
+      return {pos: q, leg: l, q, trip, text, busy: true};
+    }
+  }
+  return {pos: hub, trip, text: "at hub", busy: false};
+}
+
+// ---- drawing
+function pathOf(nodes, from = 0, head = null) {
+  const g = new Path2D();
+  g.moveTo(sx(X[nodes[from]]), sy(Y[nodes[from]]));
+  for (let i = from + 1; i < nodes.length; i++) g.lineTo(sx(X[nodes[i]]), sy(Y[nodes[i]]));
+  return g;
+}
+function drawOrders(t) {
+  for (const o of O) {
+    if (t < o.release) continue;
+    const x = sx(X[o.n]), y = sy(Y[o.n]);
+    if (o.done != null && t >= o.done) {
+      const age = (t - o.done) / 600; if (age > 1) continue;     // fade out over 10 min
+      ctx.globalAlpha = 1 - age * 0.8;
+      ctx.fillStyle = o.done <= o.due ? "#7ee0a1" : "#ff6b6b";
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; continue;
+    }
+    const at = assignedAt.get(o.id);
+    const overdue = t > o.due;
+    if (at != null && t >= at) {
+      ctx.fillStyle = byCourierColor.get(o.id); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = overdue ? "#ff6b6b" : "#0b0e14"; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      const pulse = 4 + 2 * Math.abs(Math.sin(t / 25));
+      ctx.strokeStyle = overdue ? "#ff6b6b" : "#ffffff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, pulse, 0, 7); ctx.stroke();
+    }
+  }
+}
+function drawSelected(c, st, t) {
+  if (!st.trip) return;
+  const legs = st.trip.legs;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // shortest-by-metres alternative of the current leg
+  if (st.leg && st.leg.alt_nodes.length) {
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2;
+    ctx.stroke(pathOf(st.leg.alt_nodes)); ctx.setLineDash([]);
+  }
+  for (const l of legs) {
+    if (l.t1 <= t) continue;
+    const cur = l === st.leg;
+    ctx.strokeStyle = c.color; ctx.globalAlpha = cur ? 1 : 0.45; ctx.lineWidth = cur ? 4.5 : 3;
+    ctx.stroke(pathOf(l.nodes, cur ? Math.max(0, st.q.i - 1) : 0)); ctx.globalAlpha = 1;
+  }
+  // numbered stops
+  ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  st.trip.d.orders.forEach((id, k) => {
+    const o = O[id]; if (o.done != null && o.done <= t) return;
+    const x = sx(X[o.n]), y = sy(Y[o.n]);
+    ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = "#0b0e14"; ctx.fillText(String(k + 1), x, y + 0.5);
+  });
+  ctx.textAlign = "left";
+}
+function drawCouriers(states, t) {
+  // trail: the part of the current leg already driven
+  C.forEach((c, i) => {
+    const st = states[i]; if (!st.leg) return;
+    const l = st.leg, g = new Path2D(), from = Math.max(0, st.q.i - 12);
+    g.moveTo(sx(X[l.nodes[from]]), sy(Y[l.nodes[from]]));
+    for (let k = from + 1; k < st.q.i; k++) g.lineTo(sx(X[l.nodes[k]]), sy(Y[l.nodes[k]]));
+    g.lineTo(sx(st.pos.x), sy(st.pos.y));
+    ctx.strokeStyle = c.color; ctx.globalAlpha = 0.6; ctx.lineWidth = 2.5; ctx.stroke(g); ctx.globalAlpha = 1;
+  });
+  ctx.font = "600 11px system-ui"; ctx.textBaseline = "middle";
+  C.forEach((c, i) => {
+    const st = states[i]; if (!st.busy && !st.leg && sel !== i) return;   // idle couriers stay inside the hub
+    const x = sx(st.pos.x), y = sy(st.pos.y), r = c.vehicle === "car" ? 7.5 : 6;
+    ctx.fillStyle = c.color; ctx.strokeStyle = "#fff"; ctx.lineWidth = sel === i ? 3 : 1.5;
+    ctx.beginPath();
+    if (c.vehicle === "car") ctx.roundRect(x - r, y - r * 0.75, 2 * r, 1.5 * r, 3); else ctx.arc(x, y, r, 0, 7);
+    ctx.fill(); ctx.stroke();
+    if (sel === i || st.leg) {
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(11,14,20,.9)"; ctx.strokeText(c.name, x + 11, y);
+      ctx.fillStyle = "#e6e9ef"; ctx.fillText(c.name, x + 11, y);
+    }
+  });
+}
+function drawHub(states) {
+  const x = sx(X[P.hub.n]), y = sy(Y[P.hub.n]);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(x - 9, y - 9, 18, 18, 4); ctx.fill();
+  ctx.fillStyle = "#0b0e14"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("H", x, y + 0.5); ctx.textAlign = "left";
+  const idle = states.filter(s => !s.busy).length;
+  ctx.font = "600 12px system-ui"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(11,14,20,.9)";
+  const label = `Hub ${HUB} · ${idle} free`;
+  ctx.strokeText(label, x + 14, y); ctx.fillStyle = "#fff"; ctx.fillText(label, x + 14, y);
+}
+
+// ---- panels
+const listDiv = document.getElementById("list"), detail = document.getElementById("detail");
+let sel = -1;
+const rows = C.map((c, i) => {
+  const r = document.createElement("div"); r.className = "row";
+  r.innerHTML = `<span class="dot" style="background:${c.color};border-radius:${c.vehicle === "car" ? "3px" : "50%"}"></span><span class="nm">${c.name}</span><span class="st"></span>`;
+  r.onclick = () => { sel = sel === i ? -1 : i; rows.forEach((x, k) => x.classList.toggle("sel", k === sel)); lastDetail = ""; };
+  listDiv.appendChild(r); return r;
+});
+let lastDetail = "";
+function updatePanels(states, t) {
+  C.forEach((c, i) => { const s = rows[i].querySelector(".st"); if (s.textContent !== states[i].text) s.textContent = states[i].text; });
+  if (sel < 0) { if (lastDetail !== "none") { detail.innerHTML = `<span class="muted">Click a courier to see its route, the planner's ETAs and what the route through traffic saves.</span>`; lastDetail = "none"; } return; }
+  const c = C[sel], st = states[sel];
+  let h = `<b style="color:${c.color}">${c.name}</b> · ${st.text}`;
+  if (st.trip) {
+    const d = st.trip.d;
+    h += `<table><tr class="muted"><td>stop</td><td>plan</td><td>actual</td><td>due</td></tr>`;
+    d.orders.forEach((id, k) => {
+      const o = O[id], arr = st.trip.legs.find(l => l.to === id);
+      const actual = arr && arr.t1 <= t ? hm(arr.t1) : "…";
+      const cls = o.done != null && o.done <= t ? (o.done <= o.due ? "ok" : "late") : "";
+      h += `<tr class="${cls}"><td>${k + 1}. #${id}</td><td>${hm(d.eta[k])}</td><td>${actual}</td><td>${hm(o.due)}</td></tr>`;
+    });
+    h += `<tr><td>hub</td><td>${hm(d.back)}</td><td>${st.trip.end <= t ? hm(st.trip.end) : "…"}</td><td></td></tr></table>`;
+    if (st.leg) {
+      const l = st.leg, mine = l.t1 - l.t0, d2 = l.alt_s - mine;
+      h += `<div class="cmp"><span class="a">━ route through traffic: <b>${mins(mine)}</b>, ${l.km.toFixed(1)} km</span><br>` +
+           `<span class="b">┄ shortest streets: ${mins(l.alt_s)}, ${l.alt_km.toFixed(1)} km` +
+           (d2 / mine > 0.05 ? ` (<b style="color:#7ee0a1">+${Math.round(d2 / mine * 100)}%</b> slower)` : " (about the same here)") + `</span></div>`;
+    }
+  }
+  const key = h; if (key !== lastDetail) { detail.innerHTML = h; lastDetail = key; }
+}
+const feed = document.getElementById("feed");
+let lastFeed = "";
+function updateFeed(t) {
+  let hi = 0, lo = 0, n = EV.length;
+  while (hi < n && EV[hi].t <= t) hi++;
+  lo = Math.max(0, hi - 6);
+  const h = EV.slice(lo, hi).reverse().map(e => `<div><span>${hm(e.t)}</span>${e.s}</div>`).join("") || `<div><span></span>waiting for orders…</div>`;
+  if (h !== lastFeed) { feed.innerHTML = h; lastFeed = h; }
+}
+function updateKpis(t) {
+  let placed = 0, done = 0, ontime = 0, c2d = 0;
+  for (const o of O) {
+    if (o.release <= t) placed++;
+    if (o.done != null && o.done <= t) { done++; if (o.done <= o.due) ontime++; c2d += o.done - o.release; }
+  }
+  document.getElementById("kOrders").textContent = placed;
+  document.getElementById("kDone").textContent = done;
+  document.getElementById("kOnTime").textContent = done ? Math.round(ontime / done * 100) + " %" : "–";
+  document.getElementById("kC2D").textContent = done ? Math.round(c2d / done / 60) + " min" : "–";
+}
+
+// ---- loop
+const slider = document.getElementById("time"), speedSel = document.getElementById("speed"), playBtn = document.getElementById("play");
+const follow = document.getElementById("follow");
+slider.min = P.t_start; slider.max = P.t_end;
+let t = P.t_start, playing = true, last = performance.now();
+const setPlay = p => { playing = p; playBtn.textContent = p ? "❚❚" : "▶"; };
+playBtn.onclick = () => { if (t >= P.t_end) t = P.t_start; setPlay(!playing); };
+slider.oninput = () => { t = +slider.value; };
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); playBtn.onclick(); } });
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { t += dt * +speedSel.value; if (t >= P.t_end) { t = P.t_end; setPlay(false); } slider.value = t; }
+  const states = C.map(c => stateOf(c, t));
+  if (follow.checked && sel >= 0) { view.cx += (states[sel].pos.x - view.cx) * 0.15; view.cy += (states[sel].pos.y - view.cy) * 0.15; }
+  drawStreets(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawOrders(t);
+  if (sel >= 0) drawSelected(C[sel], states[sel], t);
+  drawHub(states); drawCouriers(states, t);
+  document.getElementById("clock").textContent = hm(t);
+  updatePanels(states, t); updateFeed(t); updateKpis(t);
+  requestAnimationFrame(frame);
+}
+
+// ---- pan / zoom / pick
+let drag = null;
+cv.onmousedown = e => { drag = {x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy, moved: false}; cv.classList.add("drag"); };
+addEventListener("mouseup", e => {
+  if (drag && !drag.moved && e.target === cv) {          // click: pick the nearest courier on the road
+    const states = C.map(c => stateOf(c, t)); let best = -1, bd = 18 * 18;
+    states.forEach((s, i) => { if (!s.busy) return; const d = (sx(s.pos.x) - e.clientX) ** 2 + (sy(s.pos.y) - e.clientY) ** 2; if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) rows[best].onclick();
+  }
+  drag = null; cv.classList.remove("drag");
+});
+addEventListener("mousemove", e => {
+  if (!drag) return;
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
+  view.cx = drag.cx - (e.clientX - drag.x) / view.s; view.cy = drag.cy + (e.clientY - drag.y) / view.s;
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0015), mx = (e.clientX - W / 2) / view.s + view.cx, my = (H / 2 - e.clientY) / view.s + view.cy;
+  view.s = Math.max(0.01, Math.min(3, view.s * k));
+  view.cx = mx - (e.clientX - W / 2) / view.s; view.cy = my - (H / 2 - e.clientY) / view.s;
+}, {passive: false});
+addEventListener("resize", fit);
+fit(); requestAnimationFrame(frame);
+</script></body></html>
