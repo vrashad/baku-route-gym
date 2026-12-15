@@ -1,0 +1,42 @@
+# Synthetic 6 x 6 km city. Needs no downloads: use it for tests, CI and quick
+# experiments. Zones mirror the Baku config (center = closure, hotspot:* = jams).
+city:
+  type: grid
+  size: 40          # 40 x 40 intersections
+  spacing: 150      # metres between intersections
+  arterial_every: 8
+  n_hubs: 3
+  seed: 0
+
+demand:
+  on_demand:        # quick commerce: promise = order time + SLA
+    orders_per_day: 700
+    sla_min: 30
+    prep_min: 5
+    service_min: 2
+    sizes: [1, 1, 1, 2]
+  slot:             # scheduled delivery into booked windows
+    orders_per_day: 500
+    slots: [["10:00", "13:00"], ["13:00", "16:00"], ["16:00", "19:00"], ["19:00", "22:00"]]
+    slot_weights: [1, 1, 1.3, 1.5]
+    cutoff_lead_min: 120   # slot content is known 2 h before the slot opens
+    prep_min: 30
+    service_min: 3
+    sizes: [1, 1, 2, 3]
+
+fleet:
+  - {hub: 0, vehicle: moped, count: 5, shift: ["08:00", "16:00"]}
+  - {hub: 0, vehicle: moped, count: 6, shift: ["15:00", "23:30"]}
+  - {hub: 0, vehicle: car,   count: 2, shift: ["09:00", "22:30"]}
+  - {hub: 1, vehicle: moped, count: 4, shift: ["08:00", "16:00"]}
+  - {hub: 1, vehicle: moped, count: 5, shift: ["15:00", "23:30"]}
+  - {hub: 1, vehicle: car,   count: 2, shift: ["09:00", "22:30"]}
+  - {hub: 2, vehicle: moped, count: 4, shift: ["08:00", "16:00"]}
+  - {hub: 2, vehicle: moped, count: 5, shift: ["15:00", "23:30"]}
+  - {hub: 2, vehicle: car,   count: 2, shift: ["09:00", "22:30"]}
+
+sim:
+  day_start: "08:00"
+  day_end: "23:00"
+  drain_hours: 3
+  decision_interval_sec: 60

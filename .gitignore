@@ -1,0 +1,11 @@
+data/*
+!data/baku.npz
+!data/README.md
+!data/traffic/
+results/*.csv
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.venv/
+cache/
+.idea/

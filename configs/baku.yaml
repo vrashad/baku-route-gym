@@ -1,0 +1,61 @@
+# Baku. The street graph is in data/baku.npz, nothing is downloaded.
+# Hubs below are APPROXIMATE placeholders - put your real dark stores here.
+city:
+  type: graph
+  name: baku
+  file: ../data/baku.npz
+  hubs:
+    - {name: yasamal,   lat: 40.392, lon: 49.816}
+    - {name: narimanov, lat: 40.405, lon: 49.872}
+    - {name: khatai,    lat: 40.385, lon: 49.935}
+  zones:
+    # closure area for the f1_closure scenario: the Baku City Circuit
+    - {name: center, lat: 40.3693, lon: 49.8430, radius_m: 1200}
+    # junctions that jam at evening peak (evening_peak, f1_closure spill-over)
+    - {name: "hotspot:20_yanvar", lat: 40.4042, lon: 49.8077, radius_m: 450}
+    - {name: "hotspot:ganjlik",   lat: 40.3999, lon: 49.8510, radius_m: 400}
+    - {name: "hotspot:koroglu",   lat: 40.4209, lon: 49.9181, radius_m: 450}
+    - {name: "hotspot:28_may",    lat: 40.3799, lon: 49.8486, radius_m: 400}
+
+demand:
+  on_demand:
+    orders_per_day: 1500
+    sla_min: 30
+    prep_min: 5
+    service_min: 2
+    sizes: [1, 1, 1, 2]
+  slot:
+    orders_per_day: 1200
+    slots: [["10:00", "13:00"], ["13:00", "16:00"], ["16:00", "19:00"], ["19:00", "22:00"]]
+    slot_weights: [1, 1, 1.3, 1.5]
+    cutoff_lead_min: 120
+    prep_min: 30
+    service_min: 3
+    sizes: [1, 1, 2, 3]
+
+fleet:
+  - {hub: 0, vehicle: moped, count: 12, shift: ["08:00", "16:00"]}
+  - {hub: 0, vehicle: moped, count: 14, shift: ["15:00", "23:30"]}
+  - {hub: 0, vehicle: car,   count: 5,  shift: ["09:00", "22:30"]}
+  - {hub: 1, vehicle: moped, count: 12, shift: ["08:00", "16:00"]}
+  - {hub: 1, vehicle: moped, count: 14, shift: ["15:00", "23:30"]}
+  - {hub: 1, vehicle: car,   count: 5,  shift: ["09:00", "22:30"]}
+  - {hub: 2, vehicle: moped, count: 10, shift: ["08:00", "16:00"]}
+  - {hub: 2, vehicle: moped, count: 12, shift: ["15:00", "23:30"]}
+  - {hub: 2, vehicle: car,   count: 4,  shift: ["09:00", "22:30"]}
+
+sim:
+  day_start: "08:00"
+  day_end: "23:00"
+  drain_hours: 3
+  decision_interval_sec: 60
+
+traffic:
+  # typical traffic per day type (README, "Traffic files"); `--date 2027-01-15` /
+  # `--day-type saturday` use it as the planner's forecast
+  snapshots: ../data/traffic/baku_{day_type}.npz
+  # non-working days on top of baku_route_gym/days.py (they drive like a Sunday)
+  holidays: []
+  # how actual days differ from the typical ones: with --date / --day-type couriers drive
+  # typical x this (the planner sees typical)
+  day_model: ../data/traffic/baku_days.npz
