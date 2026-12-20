@@ -195,11 +195,11 @@ Any class with `reset(city, seed, bucket_seconds)` and `factors(city, bucket)` c
 
 | mode | demand | on-time | click-to-door p95, min | orders/trip | km/order | utilization | not delivered |
 |---|---|---|---|---|---|---|---|
-| mixed | ×1 | 0.20 (on-demand 0.14, slot 0.29) | 193 | 3.09 | 10.4 | 1.03 | 571 of 2704 |
-| on_demand | ×1 | 0.37 | 64.3 | 1.85 | 13.1 | 0.86 | 0 |
-| slot | ×1 | 0.98 | – | 2.80 | 14.2 | 0.79 | 0 |
-| on_demand | ×1.7 | 0.09 | 151 | 2.89 | 9.8 | 1.04 | 257 of 2552 |
-| slot | ×1.7 | 0.53 | – | 2.80 | 12.5 | 0.99 | 325 of 2041 |
+| mixed | ×1 | 0.19 (on-demand 0.13, slot 0.26) | 203 | 3.02 | 10.4 | 1.02 | 597 of 2704 |
+| on_demand | ×1 | 0.38 | 62.0 | 1.85 | 13.0 | 0.86 | 0 |
+| slot | ×1 | 0.97 | – | 2.77 | 14.4 | 0.80 | 0 |
+| on_demand | ×1.7 | 0.09 | 153 | 2.89 | 9.8 | 1.04 | 247 of 2552 |
+| slot | ×1.7 | 0.53 | – | 2.79 | 12.4 | 0.99 | 323 of 2041 |
 
 Scenario `normal`, a weekday with real traffic, strategy `insertion`, seed 1. With `uniform` demand, orders are spread over the whole map: the median order is 7.2 km in a straight line from the nearest hub, and only 27 % of orders are within 5 km. That explains the 10–14 km per order and the many late orders: the placeholder hubs, fleet and demand do not fit each other in real traffic. Before reading these numbers as Baku results, add real hubs and your own demand weights, or limit each hub to its service radius.
 
